@@ -88,6 +88,27 @@ def test_paths_in_command_reports_the_word_and_the_name_without_the_glob():
     assert hooks.paths_in_command("cat .env") == [".env"]
 
 
+# #365: bash joins a backslash-newline before it reads the command, so the hook must read the joined line too.
+@pytest.mark.parametrize("command", [
+    "gh \\\nauth token",
+    "doppler \\\nsecrets",
+    "aws --region x \\\nsecretsmanager get-secret-value --secret-id y",
+    "gh \\\n\\\n auth token",
+])
+def test_a_backslash_newline_does_not_hide_the_secret_command(command):
+    assert hooks.decide({"tool_name": "Bash", "tool_input": {"command": command}})
+
+
+@pytest.mark.parametrize("command", [
+    "echo 'a \\\nb'",
+    'echo "a \\\nb"',
+    "echo hi",
+    "ls -la",
+])
+def test_a_backslash_newline_in_quotes_or_plain_text_keeps_its_decision(command):
+    assert hooks.decide({"tool_name": "Bash", "tool_input": {"command": command}}) is None
+
+
 def test_a_glob_that_stands_in_for_a_character_of_the_name_is_refused():
     assert hooks.decide({"tool_name": "Bash", "tool_input": {"command": "cat ~/.aws/credential?"}})
 

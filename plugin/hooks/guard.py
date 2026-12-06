@@ -1214,7 +1214,36 @@ def _secret_command(command: str, lines: list[int], ends: list[int]):
     return None
 
 
+def _join_backslash_lines(command: str) -> str:
+    out = list(command)
+    in_single = in_double = False
+    i = 0
+    while i < len(out) - 1:
+        char = out[i]
+        if char == "\\" and not in_single:
+            nxt = out[i + 1]
+            if nxt in "\n\r":
+                out[i] = " "
+                if nxt == "\r" and i + 2 < len(out) and out[i + 2] == "\n":
+                    out[i + 1] = " "
+                    out[i + 2] = " "
+                    i += 3
+                else:
+                    out[i + 1] = " "
+                    i += 2
+                continue
+            i += 2
+            continue
+        if char == "'" and not in_double:
+            in_single = not in_single
+        elif char == '"' and not in_single:
+            in_double = not in_double
+        i += 1
+    return "".join(out)
+
+
 def refusal_for_command(command: str) -> str | None:
+    command = _join_backslash_lines(command)
     dump = [m for m in _DUMP_COMMANDS.finditer(command)
             if not _FUNCTION_OPTION.search(m.group("opts") or "")]
     ends = [m.end() for m in _SEGMENT_END.finditer(command)]
